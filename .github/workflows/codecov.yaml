@@ -19,7 +19,7 @@ jobs:
     name: Collect and upload test coverage
     runs-on: "ubuntu-22.04"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Ubuntu's apt kcov (v38) is too old to parse the DWARF5 debug info in
       # Zig 0.16 binaries: it instruments nothing and emits an empty report,
       # which Codecov rejects as "unusable". Build a modern kcov from source.
@@ -32,15 +32,15 @@ jobs:
           cmake --build /tmp/kcov/build --parallel
           sudo cmake --install /tmp/kcov/build
           kcov --version
-      - uses: extractions/setup-just@v4
-      - uses: mlugg/setup-zig@v2
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: ${{ env.ZIG_VERSION }}
 
       - run: just submodules
       - run: zig build
       - run: just coverage
-      - uses: codecov/codecov-action@v7
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           verbose: true
           token: ${{ secrets.CODECOV_TOKEN }}
