@@ -8,13 +8,15 @@ on:
 env:
   ZIG_VERSION: 0.16.0
 
-permissions:
-  id-token: write
-  contents: write
-  attestations: write
+permissions: {}
 
 jobs:
   build:
+    permissions:
+      artifact-metadata: write
+      attestations: write
+      contents: read
+      id-token: write
     strategy:
       # keep building others in case it's os-specific
       fail-fast: false
@@ -32,6 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: ${{ env.ZIG_VERSION }}
@@ -55,9 +59,9 @@ jobs:
           fi
           zig build --summary all --color on \
             --release=safe \
-            -Dversion=${{ github.ref_name }} \
+            -Dversion="${GITHUB_REF_NAME}" \
             -Dtarget=${{ matrix.arch }}-${{ matrix.os }}
-          mv zig-out/bin/${binary_name} zig-out/bin/${{ env.BINARY_NAME }}
+          mv "zig-out/bin/${binary_name}" "zig-out/bin/${BINARY_NAME}"
 
       - name: Generate artifact attestation
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -65,6 +69,23 @@ jobs:
           BINARY_NAME: ${{ steps.binary_name.outputs.binary_name }}
         with:
           subject-path: zig-out/bin/${{ env.BINARY_NAME }}
+
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Attest SPDX SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        env:
+          BINARY_NAME: ${{ steps.binary_name.outputs.binary_name }}
+        with:
+          subject-path: zig-out/bin/${{ env.BINARY_NAME }}
+          predicate-type: https://spdx.dev/Document
+          predicate-path: sbom.spdx.json
 
       - name: Upload zlint binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -79,11 +100,15 @@ jobs:
     # Not used. Leaving here in case we want to create canary builds
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     needs:
       - build
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
